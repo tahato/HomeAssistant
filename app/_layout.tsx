@@ -14,16 +14,16 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <Tabs>
-        <Tabs.Screen
+      <Stack>
+        {/* <Tabs.Screen
           name="index"
           options={{ headerShown:false}}
-        />
-        <Tabs.Screen
+        /> */}
+        <Stack.Screen
           name="setting"
-          options={{ headerShown:false}}
+          options={{ headerShown:false,tabBarLabel:'webSoket'}}
         />
-      </Tabs>
+      </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
   );
