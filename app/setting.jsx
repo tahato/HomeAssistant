@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, TouchableOpacity } from "react-native";
+import { Alert, StyleSheet, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { TOKEN } from "../api/api";
 
 export default function setting() {
-  //   const ws = new WebSocket("ws://10.14.63.133:8123/api/websocket");
   const HA_URL = "ws://10.14.63.133:8123/api/websocket";
   const [states, setStates] = useState([]);
-  const [plugState, setPlugState] = useState([]);
-  const [toggle, setToggle] = useState(false);
+  const [plugState, setPlugState] = useState();
+  const [eventChange, setEventChange] = useState();
   const wsRef = useRef(null);
 
   useEffect(() => {
@@ -34,18 +33,29 @@ export default function setting() {
 
       if (msg.type === "auth_ok") {
         console.log("Auth OK");
+        ws.send(JSON.stringify({ id: 1, type: "get_states" }));
+        ws.send(JSON.stringify({ id: 2, type: "subscribe_entities" }));
         ws.send(
           JSON.stringify({
-            id: 1,
-            type: "get_states",
+            id: 2,
+            type: "subscribe_events",
+            event_type: "state_changed",
           })
         );
       }
 
       // Handle states response
       if (msg.id === 1 && msg.type === "result") {
-        console.log("Received states", msg.result);
+        // console.log("Received states", msg.result);
         setStates(msg.result);
+        const plug = msg.result.find((s) => s.entity_id === "switch.plug");
+        setPlugState(plug?.state);
+        console.log("-----------", plug.state);
+      }
+      if (msg.type === "event") {
+        if (msg.event.c) {
+          setPlugState(msg?.event?.c["switch.plug"]["+"].s);
+        }
       }
     };
 
@@ -54,50 +64,32 @@ export default function setting() {
 
     return () => ws.close();
   }, []);
-  useEffect(() => {
-    if (states.length === 0) return;
-
-    const plug = states.find((s) => s.entity_id === "switch.plug");
-    setPlugState(plug?.state);
-    console.log("Plug state:", plug?.state);
-  }, [states]);
-
-  // const getAllStates = () => {
-  //   wsRef.current?.send(
-  //     JSON.stringify({
-  //       id: 1,
-  //       type: "get_states",
-  //     })
-  //   );
-
-  // };
 
   const toggleSwitch = () => {
     try {
-      console.log(plugState);
-      
+      console.log("55555", plugState);
+      if (plugState == "unavailable") {
+        Alert.alert("this plug si unavailable");
+        return;
+      }
       wsRef.current?.send(
         JSON.stringify({
           id: Date.now(), // unique id
           type: "call_service",
           domain: "switch",
-          service: plugState == 'off' ? "turn_on" : "turn_off",
+          service: plugState == "off" ? "turn_on" : "turn_off",
           target: {
             entity_id: "switch.plug",
           },
         })
       );
-      setPlugState(plugState== 'off'? 'on':'off')
+      setPlugState(plugState == "off" ? "on" : "off");
     } catch (e) {
       console.log(e);
     }
   };
-
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.container}>
-      {/* <TouchableOpacity onPress={getAllStates}>
-        <Text>fetch data</Text>
-      </TouchableOpacity> */}
       <TouchableOpacity onPress={toggleSwitch}>
         <Ionicons
           name="power"
@@ -105,12 +97,6 @@ export default function setting() {
           color={plugState == "on" ? "#1AB394" : "red"}
         />
       </TouchableOpacity>
-      {/* 
-      <ScrollView contentContainerStyle={{ padding: 10, flexGrow: 1 }}>
-        {states?.map((state) => (
-          <Text key={state.context.id}>{state.entity_id}</Text>
-        ))}
-      </ScrollView> */}
     </SafeAreaView>
   );
 }
